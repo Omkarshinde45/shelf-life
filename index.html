@@ -72,13 +72,16 @@
   html { color-scheme: light dark; }
   body {
     margin: 0;
-    background: var(--paper);
+    background: radial-gradient(900px 380px at 50% -140px, var(--moss-dim), transparent 70%), var(--paper);
+    background-attachment: fixed;
     color: var(--ink);
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     font-size: 14.5px;
     line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
   }
-  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 24px 64px; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px 64px; }
 
   h1, h2, h3 { font-family: 'Fraunces', Georgia, serif; text-wrap: balance; margin: 0; }
   .tabular { font-variant-numeric: tabular-nums; }
@@ -86,79 +89,113 @@
 
   /* ---------- header ---------- */
   header.top {
+    position: sticky; top: 0; z-index: 10;
     display: flex;
     justify-content: space-between;
-    align-items: flex-end;
+    align-items: center;
     gap: 16px;
     flex-wrap: wrap;
-    padding-bottom: 20px;
+    margin: 0 -24px 26px;
+    padding: 12px 24px;
+    isolation: isolate;
+  }
+  header.top::before {
+    content: ''; position: absolute; top: 0; bottom: 0; left: calc(50% - 50vw); right: calc(50% - 50vw); z-index: -1;
+    background: color-mix(in srgb, var(--paper) 82%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--line);
-    margin-bottom: 24px;
   }
-  .brand { display: flex; align-items: baseline; gap: 10px; }
-  .brand h1 { font-size: 27px; font-weight: 600; color: var(--moss-ink); }
-  .brand .tag { color: var(--ink-dim); font-size: 13px; }
-  .top-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo { flex: none; width: 36px; height: 36px; display: block; filter: drop-shadow(0 2px 6px rgba(47,107,79,0.28)); }
+  .brand h1 { font-size: 22px; font-weight: 600; color: var(--moss-ink); line-height: 1.1; }
+  .brand .tag { color: var(--ink-dim); font-size: 12px; display: block; margin-top: 2px; }
+  .top-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .sync-pill {
-    display: flex; align-items: center; gap: 6px;
-    font-size: 12px; color: var(--ink-dim);
-    padding: 5px 10px; border: 1px solid var(--line); border-radius: 20px;
+    display: flex; align-items: center; gap: 7px;
+    font-size: 12.5px; font-weight: 500; color: var(--ink-dim);
+    padding: 6px 12px; border: 1px solid var(--line); border-radius: 20px; background: var(--paper-raised);
   }
-  .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--moss); flex: none; }
+  .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--moss); flex: none; box-shadow: 0 0 0 3px var(--moss-dim); }
 
-  .window-setting { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-dim); }
+  .window-setting { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-dim); white-space: nowrap; }
   .window-setting input {
-    width: 46px; font: inherit; font-weight: 600; color: var(--ink);
-    background: var(--paper-raised); border: 1px solid var(--line); border-radius: 7px;
-    padding: 5px 6px; text-align: center;
+    width: 48px; font: inherit; font-weight: 600; color: var(--ink);
+    background: var(--paper); border: 1px solid var(--line); border-radius: 8px;
+    padding: 6px 6px; text-align: center;
   }
+
+  /* ---------- page head: title + main actions ---------- */
+  .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  .page-head h2 { font-size: 30px; font-weight: 600; letter-spacing: -0.01em; }
+  .page-head .today { color: var(--ink-dim); font-size: 13.5px; margin-top: 2px; }
+  .action-bar { display: flex; gap: 10px; }
 
   button {
-    font: inherit; cursor: pointer; border-radius: 9px; border: 1px solid transparent;
+    font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid transparent;
+    transition: background-color 0.15s, filter 0.15s, transform 0.1s, box-shadow 0.15s, border-color 0.15s;
   }
+  button:active:not(:disabled) { transform: translateY(1px); }
   .btn-primary {
-    background: var(--moss); color: var(--paper-raised); font-weight: 600;
-    padding: 10px 16px; border: none; box-shadow: var(--shadow);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--moss) 88%, #fff), var(--moss));
+    color: var(--paper-raised); font-weight: 600;
+    padding: 10px 18px; border: none; box-shadow: 0 1px 2px rgba(35,41,31,0.18), 0 6px 16px color-mix(in srgb, var(--moss) 30%, transparent);
   }
-  .btn-primary:hover { filter: brightness(1.06); }
+  .btn-primary:hover { filter: brightness(1.07); }
   .btn-ghost {
-    background: transparent; color: var(--ink); border: 1px solid var(--line);
-    padding: 9px 14px;
+    background: var(--paper-raised); color: var(--ink); border: 1px solid var(--line);
+    padding: 9px 14px; font-weight: 500;
   }
-  .btn-ghost:hover { background: var(--line-soft); }
+  .btn-ghost:hover { background: var(--moss-dim); border-color: color-mix(in srgb, var(--moss) 40%, var(--line)); }
   button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
     outline: 2px solid var(--moss); outline-offset: 2px;
   }
 
   /* ---------- stat tiles ---------- */
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 22px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 22px; }
   .stat {
-    background: var(--paper-raised); border: 1px solid var(--line); border-radius: 12px;
-    padding: 16px 16px 14px;
+    --accent: var(--moss);
+    position: relative; overflow: hidden;
+    background: var(--paper-raised); border: 1px solid var(--line); border-radius: 16px;
+    padding: 18px 18px 16px; box-shadow: 0 1px 2px rgba(35,41,31,0.04);
+    display: grid; grid-template-columns: 1fr auto; column-gap: 12px; align-content: start;
   }
-  .stat .label { font-size: 12px; color: var(--ink-dim); text-transform: uppercase; letter-spacing: 0.05em; }
-  .stat .value { font-size: 30px; font-weight: 600; margin-top: 6px; font-family: 'Fraunces', serif; }
+  .stat::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--accent); opacity: 0.85; }
+  .stat.warn { --accent: var(--amber); }
+  .stat.crit { --accent: var(--rust); }
+  .stat .icon {
+    grid-column: 2; grid-row: 1 / span 2; width: 38px; height: 38px; border-radius: 11px;
+    display: grid; place-items: center; color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+  .stat .icon svg { width: 20px; height: 20px; }
+  .stat .label { grid-column: 1; font-size: 11.5px; font-weight: 600; color: var(--ink-dim); text-transform: uppercase; letter-spacing: 0.06em; }
+  .stat .value { grid-column: 1; font-size: 34px; line-height: 1.1; font-weight: 600; margin-top: 6px; font-family: 'Fraunces', serif; }
   .stat.warn .value { color: var(--amber); }
   .stat.crit .value { color: var(--rust); }
-  .stat .sub { font-size: 12px; color: var(--ink-dim); margin-top: 3px; }
-  .ratio-bar { display: flex; height: 6px; border-radius: 4px; overflow: hidden; margin-top: 10px; background: var(--line-soft); }
+  .stat .sub { grid-column: 1 / -1; font-size: 12px; color: var(--ink-dim); margin-top: 6px; }
+  .ratio-bar { grid-column: 1 / -1; display: flex; height: 6px; border-radius: 4px; overflow: hidden; margin-top: 10px; background: var(--line-soft); }
   .ratio-bar .saved { background: var(--moss); }
   .ratio-bar .lost { background: var(--rust); }
 
   /* ---------- filter bar ---------- */
   .filters {
     display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-    margin-bottom: 14px;
+    margin-bottom: 14px; padding: 10px; background: var(--paper-raised);
+    border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 1px 2px rgba(35,41,31,0.04);
   }
   .filters select, .filters input[type=search], .filters input[type=date] {
-    font: inherit; background: var(--paper-raised); color: var(--ink);
-    border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+    font: inherit; background: var(--paper); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 9px; padding: 8px 11px;
   }
+  .filters input[type=search], .filters select { transition: border-color 0.15s, box-shadow 0.15s; }
+  .filters input[type=search]:focus, .filters select:focus { outline: none; border-color: var(--moss); box-shadow: 0 0 0 3px color-mix(in srgb, var(--moss) 22%, transparent); }
   .filters input[type=search] { min-width: 200px; flex: 1 1 200px; }
+  .filter-tools { display: flex; align-items: center; gap: 12px; margin-left: auto; flex-wrap: wrap; }
   .date-range {
     display: flex; align-items: center; gap: 6px;
-    border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px 3px 10px;
-    background: var(--paper-raised);
+    border: 1px solid var(--line); border-radius: 9px; padding: 2px 8px 2px 10px;
+    background: var(--paper);
   }
   .date-range input[type=date] { border: none; background: transparent; padding: 5px 2px; }
   .date-range-label { font-size: 12.5px; color: var(--ink-dim); white-space: nowrap; }
@@ -168,34 +205,42 @@
     width: 22px; height: 22px; border-radius: 50%; line-height: 1;
   }
   .btn-clear-dates:hover { background: var(--line-soft); color: var(--ink); }
-  .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg { display: flex; gap: 2px; padding: 3px; background: var(--line-soft); border-radius: 10px; }
   .seg button {
-    background: var(--paper-raised); color: var(--ink-dim); border: none; border-radius: 0;
-    padding: 8px 13px; font-size: 13px; border-right: 1px solid var(--line);
+    background: transparent; color: var(--ink-dim); border: none; border-radius: 8px;
+    padding: 6px 14px; font-size: 13px; font-weight: 500;
   }
-  .seg button:last-child { border-right: none; }
-  .seg button.active { background: var(--moss-dim); color: var(--moss-ink); font-weight: 600; }
+  .seg button:hover { color: var(--ink); }
+  .seg button.active { background: var(--paper-raised); color: var(--moss-ink); font-weight: 600; box-shadow: 0 1px 2px rgba(35,41,31,0.14); }
 
   /* ---------- table ---------- */
-  .table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--paper-raised); box-shadow: var(--shadow); }
+  .table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--paper-raised); box-shadow: var(--shadow); }
   table { width: 100%; border-collapse: collapse; min-width: 880px; }
   thead th {
-    text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em;
-    color: var(--ink-dim); font-weight: 600; padding: 12px 14px; border-bottom: 1px solid var(--line);
-    position: sticky; top: 0; background: var(--paper-raised);
+    text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em;
+    color: var(--ink-dim); font-weight: 600; padding: 13px 16px; border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; background: color-mix(in srgb, var(--paper) 55%, var(--paper-raised));
   }
-  tbody td { padding: 12px 14px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+  tbody td { padding: 13px 16px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+  tbody tr { transition: background-color 0.12s; }
+  tbody tr:hover td { background: color-mix(in srgb, var(--moss-dim) 45%, transparent); }
   tbody tr:last-child td { border-bottom: none; }
   tbody tr.resolved { opacity: 0.55; }
+  tbody tr.t-expired td:first-child, tbody tr.t-critical td:first-child { box-shadow: inset 3px 0 0 var(--rust); }
+  tbody tr.t-warning td:first-child, tbody tr.t-notice td:first-child { box-shadow: inset 3px 0 0 var(--amber); }
   .product-cell .name { font-weight: 600; }
   .product-cell .meta { font-size: 12px; color: var(--ink-dim); margin-top: 2px; }
-  .datetag { font-size: 11px; padding: 1px 6px; border-radius: 5px; background: var(--line-soft); color: var(--ink-dim); margin-left: 6px; }
+  .datetag { display: inline-block; white-space: nowrap; font-size: 11px; padding: 1px 6px; border-radius: 5px; background: var(--line-soft); color: var(--ink-dim); margin-left: 6px; }
 
-  .days-badge { font-size: 17px; font-weight: 600; }
-  .pill {
-    display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600;
-    padding: 4px 9px; border-radius: 20px; white-space: nowrap;
+  .days-badge {
+    display: inline-block; font-size: 14px; font-weight: 700; padding: 3px 10px; border-radius: 9px; white-space: nowrap;
+    background: color-mix(in srgb, currentColor 12%, transparent);
   }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600;
+    padding: 4px 10px; border-radius: 20px; white-space: nowrap;
+  }
+  .pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
   .pill.ok { background: var(--moss-dim); color: var(--moss-ink); }
   .pill.notice { background: var(--amber-dim); color: var(--amber); }
   .pill.warning { background: var(--amber-dim); color: var(--amber); }
@@ -207,15 +252,20 @@
   .row-actions { display: flex; gap: 6px; }
   .row-actions button {
     background: var(--paper-raised); border: 1px solid var(--line); color: var(--ink-dim);
-    width: 30px; height: 30px; border-radius: 7px; font-size: 14px; line-height: 1;
+    width: 32px; height: 32px; border-radius: 9px; font-size: 14px; line-height: 1;
   }
   .row-actions button.clear:hover { background: var(--moss-dim); color: var(--moss-ink); border-color: var(--moss); }
   .row-actions button.waste:hover { background: var(--rust-dim); color: var(--rust); border-color: var(--rust); }
   .row-actions button.del:hover { background: var(--line-soft); color: var(--ink); }
   .row-actions button.edit:hover { background: var(--moss-dim); color: var(--moss-ink); border-color: var(--moss); }
 
-  .empty-state { text-align: center; padding: 48px 20px; color: var(--ink-dim); }
-  .empty-state .big { font-family: 'Fraunces', serif; font-size: 19px; color: var(--ink); margin-bottom: 6px; }
+  .empty-state { text-align: center; padding: 56px 20px; color: var(--ink-dim); }
+  .empty-state .empty-icon {
+    width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 20px; display: grid; place-items: center;
+    background: var(--moss-dim); color: var(--moss);
+  }
+  .empty-state .empty-icon svg { width: 30px; height: 30px; }
+  .empty-state .big { font-family: 'Fraunces', serif; font-size: 21px; color: var(--ink); margin-bottom: 6px; }
 
   /* ---------- owner dashboard ---------- */
   #ownerRows tr { cursor: pointer; }
@@ -226,8 +276,8 @@
 
   /* ---------- ideas panel ---------- */
   details.ideas {
-    margin-top: 26px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper-raised);
-    padding: 14px 18px;
+    margin-top: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper-raised);
+    padding: 14px 18px; box-shadow: 0 1px 2px rgba(35,41,31,0.04);
   }
   details.ideas summary { cursor: pointer; font-weight: 600; font-size: 14px; list-style: none; display: flex; align-items: center; gap: 8px; }
   details.ideas summary::-webkit-details-marker { display: none; }
@@ -248,16 +298,20 @@
     display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 20;
   }
   .modal {
-    background: var(--paper-raised); border-radius: 14px; width: 100%; max-width: 480px;
-    padding: 24px; box-shadow: var(--shadow); max-height: 90vh; overflow-y: auto;
+    background: var(--paper-raised); border: 1px solid var(--line); border-radius: 20px; width: 100%; max-width: 480px;
+    padding: 26px; box-shadow: 0 24px 64px rgba(0,0,0,0.28); max-height: 90vh; overflow-y: auto;
   }
-  .modal h2 { font-size: 19px; margin-bottom: 4px; }
+  .modal h2 { font-size: 22px; margin-bottom: 4px; }
   .modal .sub { font-size: 13px; color: var(--ink-dim); margin-bottom: 18px; }
   .field { margin-bottom: 13px; }
   .field label { display: block; font-size: 12.5px; font-weight: 600; color: var(--ink-dim); margin-bottom: 5px; }
   .field input, .field select, .field textarea {
     width: 100%; font: inherit; background: var(--paper); color: var(--ink);
-    border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px;
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 11px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus, .dc-row input:focus, .dc-row select:focus, .dc-manual input:focus {
+    outline: none; border-color: var(--moss); box-shadow: 0 0 0 3px color-mix(in srgb, var(--moss) 22%, transparent);
   }
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .radio-row { display: flex; gap: 14px; }
@@ -321,18 +375,18 @@
   }
   .auth-wrap[hidden] { display: none; }
   .auth-card {
-    width: 100%; max-width: 380px; background: var(--paper-raised); border: 1px solid var(--line);
-    border-radius: 16px; padding: 28px 26px 24px; box-shadow: var(--shadow);
+    width: 100%; max-width: 400px; background: var(--paper-raised); border: 1px solid var(--line);
+    border-radius: 22px; padding: 32px 28px 26px; box-shadow: 0 24px 64px rgba(0,0,0,0.16);
   }
-  .auth-brand { font-size: 26px; font-weight: 600; color: var(--moss-ink); margin-bottom: 3px; }
-  .auth-tag { color: var(--ink-dim); font-size: 13px; margin-bottom: 20px; }
-  .auth-tabs { display: flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; margin-bottom: 18px; }
+  .auth-card .logo { width: 48px; height: 48px; margin-bottom: 14px; }
+  .auth-brand { font-size: 28px; font-weight: 600; color: var(--moss-ink); margin-bottom: 3px; }
+  .auth-tag { color: var(--ink-dim); font-size: 13px; margin-bottom: 22px; }
+  .auth-tabs { display: flex; gap: 2px; padding: 3px; background: var(--line-soft); border-radius: 11px; margin-bottom: 20px; }
   .auth-tab {
-    flex: 1; background: var(--paper-raised); color: var(--ink-dim); border: none; padding: 9px 0;
-    font-size: 13px; font-weight: 600; border-right: 1px solid var(--line);
+    flex: 1; background: transparent; color: var(--ink-dim); border: none; padding: 8px 0; border-radius: 9px;
+    font-size: 13px; font-weight: 600;
   }
-  .auth-tab:last-child { border-right: none; }
-  .auth-tab.active { background: var(--moss-dim); color: var(--moss-ink); }
+  .auth-tab.active { background: var(--paper-raised); color: var(--moss-ink); box-shadow: 0 1px 2px rgba(35,41,31,0.14); }
   .auth-submit { width: 100%; margin-top: 4px; }
   .auth-error {
     background: var(--rust-dim); color: var(--rust); font-size: 12.5px; padding: 9px 11px;
@@ -368,15 +422,69 @@
   .toast.show { opacity: 1; }
 
   @media (max-width: 720px) {
-    .stats { grid-template-columns: repeat(2, 1fr); }
+    .wrap { padding: 0 14px 104px; }
+    header.top { margin: 0 -14px 18px; padding: 10px 14px; }
+    .brand .tag { display: none; }
+    .page-head { margin-bottom: 16px; }
+    .page-head h2 { font-size: 25px; }
+    .stats { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .stat { padding: 14px 14px 12px; }
+    .stat .value { font-size: 28px; }
+    .stat .icon { width: 32px; height: 32px; border-radius: 9px; }
+    .stat .icon svg { width: 17px; height: 17px; }
     .idea-grid { grid-template-columns: 1fr 1fr; }
+    .filter-tools { margin-left: 0; width: 100%; justify-content: space-between; }
+
+    /* the two main actions stay pinned to the bottom of the screen */
+    .page-head .action-bar {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 15;
+      padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+      background: color-mix(in srgb, var(--paper-raised) 94%, transparent);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--line);
+    }
+    .action-bar button { flex: 1; padding: 13px 16px; }
+    .toast { bottom: 90px; }
+
+    /* the wide table becomes a stack of cards (shop board only) */
+    #appRoot .table-scroll { overflow: visible; border: none; background: transparent; box-shadow: none; border-radius: 0; }
+    #appRoot table, #appRoot tbody { display: block; min-width: 0; }
+    #appRoot thead { display: none; }
+    #appRoot tbody tr {
+      display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; padding: 14px; margin-bottom: 10px;
+      background: var(--paper-raised); border: 1px solid var(--line); border-radius: 14px;
+      box-shadow: 0 1px 2px rgba(35,41,31,0.05);
+    }
+    #appRoot tbody td { padding: 0; border: none; box-shadow: none !important; background: transparent !important; }
+    #appRoot tbody tr.t-expired, #appRoot tbody tr.t-critical { border-left: 4px solid var(--rust); }
+    #appRoot tbody tr.t-warning, #appRoot tbody tr.t-notice { border-left: 4px solid var(--amber); }
+    #appRoot td:nth-child(1) { grid-column: 1; grid-row: 1; }
+    #appRoot td:nth-child(4) { grid-column: 2; grid-row: 1; justify-self: end; align-self: start; }
+    #appRoot td:nth-child(5) { grid-column: 1; grid-row: 2; }
+    #appRoot td:nth-child(6) { grid-column: 1 / -1; grid-row: 3; max-width: none; }
+    #appRoot td:nth-child(2) { grid-column: 1; grid-row: 4; font-size: 12.5px; color: var(--ink-dim); }
+    #appRoot td:nth-child(2)::before { content: 'Qty '; }
+    #appRoot td:nth-child(3) { grid-column: 2; grid-row: 4; justify-self: end; font-size: 12.5px; color: var(--ink-dim); }
+    #appRoot td:nth-child(7) { grid-column: 1 / -1; grid-row: 5; border-top: 1px solid var(--line-soft) !important; padding-top: 10px; }
+    #appRoot .row-actions { justify-content: flex-end; }
+    #appRoot #emptyState { background: var(--paper-raised); border: 1px solid var(--line); border-radius: 16px; }
   }
 </style>
 </head>
 <body>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="logoMark" viewBox="0 0 36 36">
+    <defs><linearGradient id="logoGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3f8a67"/><stop offset="1" stop-color="#2f6b4f"/></linearGradient></defs>
+    <rect width="36" height="36" rx="10" fill="url(#logoGrad)"/>
+    <path d="M10 24c0-8 5.5-13 15-13 0 9.5-5.5 15-13 15-1.3 0-2-.6-2-2z" fill="#fff" fill-opacity=".95"/>
+    <path d="M10.5 25.5c3-4.5 6.5-7 11-8.5" fill="none" stroke="#2f6b4f" stroke-width="1.6" stroke-linecap="round"/>
+  </symbol>
+</svg>
+
 <div class="auth-wrap" id="authGate">
   <div class="auth-card">
+    <svg class="logo" aria-hidden="true"><use href="#logoMark"/></svg>
     <h1 class="auth-brand">Shelf Life</h1>
     <div class="auth-tag">delivery-to-clearance expiry tracker</div>
     <div class="auth-tabs">
@@ -416,36 +524,50 @@
 <div class="wrap" id="appRoot" hidden>
   <header class="top">
     <div class="brand">
-      <h1>Shelf Life</h1>
-      <span class="tag">delivery-to-clearance expiry tracker</span>
+      <svg class="logo" aria-hidden="true"><use href="#logoMark"/></svg>
+      <div>
+        <h1>Shelf Life</h1>
+        <span class="tag">delivery-to-clearance expiry tracker</span>
+      </div>
     </div>
     <div class="top-controls">
       <span class="sync-pill"><span class="sync-dot"></span><span id="storeLabel">—</span></span>
       <button class="btn-ghost" id="logoutBtn">Log out</button>
-      <span class="window-setting">Alert window <input type="number" id="alertWindow" min="1" max="60" value="14" /> days</span>
-      <button class="btn-ghost" id="exportBtn">⬇ Export to Excel</button>
-      <button class="btn-ghost" id="openDateCheck">✓ Date check</button>
-      <button class="btn-primary" id="openAdd">+ Log delivery</button>
     </div>
   </header>
 
+  <div class="page-head">
+    <div>
+      <h2>Shelf board</h2>
+      <div class="today" id="todayLabel"></div>
+    </div>
+    <div class="action-bar">
+      <button class="btn-ghost" id="openDateCheck">✓ Date check</button>
+      <button class="btn-primary" id="openAdd">+ Log delivery</button>
+    </div>
+  </div>
+
   <section class="stats">
     <div class="stat">
+      <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></div>
       <div class="label">Active items tracked</div>
       <div class="value tabular" id="statActive">0</div>
       <div class="sub" id="statActiveSub">across 0 categories</div>
     </div>
     <div class="stat warn">
+      <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg></div>
       <div class="label">Needs a markdown</div>
       <div class="value tabular" id="statNeeds">0</div>
       <div class="sub">within alert window</div>
     </div>
     <div class="stat crit">
+      <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></div>
       <div class="label">Critical / expired</div>
       <div class="value tabular" id="statCrit">0</div>
       <div class="sub">3 days or less</div>
     </div>
     <div class="stat">
+      <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></div>
       <div class="label">Cleared vs. wasted (30d)</div>
       <div class="value tabular" id="statRatio">—</div>
       <div class="sub" id="statRatioSub">no resolved items yet</div>
@@ -479,6 +601,10 @@
       <input type="date" id="dateTo" aria-label="To date" />
       <button type="button" class="btn-clear-dates" id="clearDates" title="Clear date range" hidden>✕</button>
     </div>
+    <div class="filter-tools">
+      <span class="window-setting">Alert window <input type="number" id="alertWindow" min="1" max="60" value="14" /> days</span>
+      <button class="btn-ghost" id="exportBtn">⬇ Export to Excel</button>
+    </div>
   </div>
 
   <div class="table-scroll">
@@ -497,6 +623,7 @@
       <tbody id="rows"></tbody>
     </table>
     <div class="empty-state" id="emptyState" style="display:none">
+      <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></div>
       <div class="big">Nothing tracked yet</div>
       <div>Log your first delivery to start seeing markdown alerts here.</div>
     </div>
@@ -526,8 +653,11 @@
 <div class="wrap" id="ownerRoot" hidden>
   <header class="top">
     <div class="brand">
-      <h1>Shelf Life</h1>
-      <span class="tag">owner view — all stores</span>
+      <svg class="logo" aria-hidden="true"><use href="#logoMark"/></svg>
+      <div>
+        <h1>Shelf Life</h1>
+        <span class="tag">owner view — all stores</span>
+      </div>
     </div>
     <div class="top-controls">
       <span class="sync-pill"><span class="sync-dot"></span>Owner</span>
@@ -879,7 +1009,7 @@
     const tier = resolved ? d.status : tierFor(days);
     const dateTag = d.dateType === 'use-by' ? 'use by' : 'best before';
     return `
-      <tr class="${resolved ? 'resolved' : ''}">
+      <tr class="${resolved ? 'resolved' : 't-' + tier}">
         <td class="product-cell">
           <div class="name">${escapeHtml(d.product)}</div>
           <div class="meta">${escapeHtml(d.category || '')}${d.barcode ? ' · ' + escapeHtml(d.barcode) : ''}${d.notes ? ' · ' + escapeHtml(d.notes) : ''}</div>
@@ -956,6 +1086,7 @@
 
   // ---------- wiring ----------
   document.getElementById('fDelivered').value = todayStr();
+  document.getElementById('todayLabel').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 
   document.getElementById('openAdd').addEventListener('click', () => {
     editingId = null;

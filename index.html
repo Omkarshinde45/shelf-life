@@ -213,9 +213,23 @@
   tbody tr { transition: background-color 0.12s; }
   tbody tr:hover td { background: color-mix(in srgb, var(--moss-dim) 45%, transparent); }
   tbody tr:last-child td { border-bottom: none; }
-  tbody tr.resolved { opacity: 0.55; }
-  tbody tr.t-expired td:first-child, tbody tr.t-critical td:first-child { box-shadow: inset 3px 0 0 var(--rust); }
-  tbody tr.t-warning td:first-child, tbody tr.t-notice td:first-child { box-shadow: inset 3px 0 0 var(--amber); }
+
+  /* ---------- product list (shop board) ---------- */
+  .item {
+    display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 4px 20px;
+    padding: 14px 18px; border-bottom: 1px solid var(--line-soft); transition: background-color 0.12s;
+  }
+  .item:last-child { border-bottom: none; }
+  .item:hover { background: color-mix(in srgb, var(--moss-dim) 45%, transparent); }
+  .item.resolved { opacity: 0.55; }
+  .item.t-expired, .item.t-critical { box-shadow: inset 4px 0 0 var(--rust); }
+  .item.t-warning, .item.t-notice { box-shadow: inset 4px 0 0 var(--amber); }
+  .item-main { min-width: 0; }
+  .item-name { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+  .item-meta { font-size: 12px; color: var(--ink-dim); margin-top: 2px; }
+  .item-meta:empty { display: none; }
+  .item-action { font-size: 12.5px; color: var(--ink-dim); margin-top: 5px; }
+  .item-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
   .product-cell .name { font-weight: 600; }
   .product-cell .meta { font-size: 12px; color: var(--ink-dim); margin-top: 2px; }
   .datetag { display: inline-block; white-space: nowrap; font-size: 11px; padding: 1px 6px; border-radius: 5px; background: var(--line-soft); color: var(--ink-dim); margin-left: 6px; }
@@ -434,28 +448,12 @@
     .action-bar button { flex: 1; padding: 13px 16px; }
     .toast { bottom: 90px; }
 
-    /* the wide table becomes a stack of cards (shop board only) */
-    #appRoot .table-scroll { overflow: visible; border: none; background: transparent; box-shadow: none; border-radius: 0; }
-    #appRoot table, #appRoot tbody { display: block; min-width: 0; }
-    #appRoot thead { display: none; }
-    #appRoot tbody tr {
-      display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; padding: 14px; margin-bottom: 10px;
-      background: var(--paper-raised); border: 1px solid var(--line); border-radius: 14px;
-      box-shadow: 0 1px 2px rgba(35,41,31,0.05);
+    /* list rows: actions drop onto their own line under the details */
+    .item { grid-template-columns: 1fr auto; padding: 14px; gap: 6px 12px; }
+    .item .row-actions {
+      grid-column: 1 / -1; justify-content: flex-end;
+      border-top: 1px solid var(--line-soft); padding-top: 10px; margin-top: 4px;
     }
-    #appRoot tbody td { padding: 0; border: none; box-shadow: none !important; background: transparent !important; }
-    #appRoot tbody tr.t-expired, #appRoot tbody tr.t-critical { border-left: 4px solid var(--rust); }
-    #appRoot tbody tr.t-warning, #appRoot tbody tr.t-notice { border-left: 4px solid var(--amber); }
-    #appRoot td:nth-child(1) { grid-column: 1; grid-row: 1; }
-    #appRoot td:nth-child(4) { grid-column: 2; grid-row: 1; justify-self: end; align-self: start; }
-    #appRoot td:nth-child(5) { grid-column: 1; grid-row: 2; }
-    #appRoot td:nth-child(6) { grid-column: 1 / -1; grid-row: 3; max-width: none; }
-    #appRoot td:nth-child(2) { grid-column: 1; grid-row: 4; font-size: 12.5px; color: var(--ink-dim); }
-    #appRoot td:nth-child(2)::before { content: 'Qty '; }
-    #appRoot td:nth-child(3) { grid-column: 2; grid-row: 4; justify-self: end; font-size: 12.5px; color: var(--ink-dim); }
-    #appRoot td:nth-child(7) { grid-column: 1 / -1; grid-row: 5; border-top: 1px solid var(--line-soft) !important; padding-top: 10px; }
-    #appRoot .row-actions { justify-content: flex-end; }
-    #appRoot #emptyState { background: var(--paper-raised); border: 1px solid var(--line); border-radius: 16px; }
   }
 </style>
 </head>
@@ -596,20 +594,7 @@
   </div>
 
   <div class="table-scroll">
-    <table>
-      <thead>
-        <tr>
-          <th>Product</th>
-          <th>Qty</th>
-          <th>Delivered</th>
-          <th>Days left</th>
-          <th>Status</th>
-          <th>Suggested action</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody id="rows"></tbody>
-    </table>
+    <div class="product-list" id="rows"></div>
     <div class="empty-state" id="emptyState" style="display:none">
       <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></div>
       <div class="big">Nothing tracked yet</div>
@@ -996,25 +981,25 @@
     const days = resolved ? null : d._days;
     const tier = resolved ? d.status : tierFor(days);
     const dateTag = d.dateType === 'use-by' ? 'use by' : 'best before';
+    const meta = [d.category, d.barcode, d.notes].filter(Boolean).map(escapeHtml).join(' · ');
     return `
-      <tr class="${resolved ? 'resolved' : 't-' + tier}">
-        <td class="product-cell">
-          <div class="name">${escapeHtml(d.product)}</div>
-          <div class="meta">${escapeHtml(d.category || '')}${d.barcode ? ' · ' + escapeHtml(d.barcode) : ''}${d.notes ? ' · ' + escapeHtml(d.notes) : ''}</div>
-        </td>
-        <td class="tabular">${d.qty}</td>
-        <td class="mono">${d.deliveredDate}<span class="datetag">${dateTag}</span></td>
-        <td>${resolved ? '<span class="mono" style="color:var(--ink-dim)">—</span>' : `<span class="days-badge tabular" style="color:${tierColor(tier)}">${days}${days === 1 || days === -1 ? ' day' : ' days'}</span>`}</td>
-        <td><span class="pill ${tier}">${resolved ? (d.status === 'cleared' ? 'Cleared' : 'Discarded') : tierLabel(tier)}</span></td>
-        <td class="action-text">${resolved ? (d.status === 'cleared' ? 'Sold via markdown' : 'Removed as waste') : actionFor(days, d.dateType)}</td>
-        <td>
-          <div class="row-actions">
-            ${resolved ? '' : `<button class="clear" title="Mark cleared / sold" data-act="clear" data-id="${d.id}">✓</button><button class="waste" title="Mark discarded / wasted" data-act="waste" data-id="${d.id}">✕</button>`}
-            <button class="edit" title="Edit entry" data-act="edit" data-id="${d.id}">✎</button>
-            <button class="del" title="Delete entry" data-act="del" data-id="${d.id}">🗑</button>
-          </div>
-        </td>
-      </tr>`;
+      <div class="item ${resolved ? 'resolved' : 't-' + tier}">
+        <div class="item-main">
+          <div class="item-name">${escapeHtml(d.product)}</div>
+          <div class="item-meta">${meta}</div>
+          <div class="item-meta">Qty ${d.qty} · Delivered <span class="mono">${d.deliveredDate}</span><span class="datetag">${dateTag}</span></div>
+          <div class="item-action">${resolved ? (d.status === 'cleared' ? 'Sold via markdown' : 'Removed as waste') : actionFor(days, d.dateType)}</div>
+        </div>
+        <div class="item-side">
+          ${resolved ? '' : `<span class="days-badge tabular" style="color:${tierColor(tier)}">${days}${days === 1 || days === -1 ? ' day' : ' days'}</span>`}
+          <span class="pill ${tier}">${resolved ? (d.status === 'cleared' ? 'Cleared' : 'Discarded') : tierLabel(tier)}</span>
+        </div>
+        <div class="row-actions">
+          ${resolved ? '' : `<button class="clear" title="Mark cleared / sold" data-act="clear" data-id="${d.id}">✓</button><button class="waste" title="Mark discarded / wasted" data-act="waste" data-id="${d.id}">✕</button>`}
+          <button class="edit" title="Edit entry" data-act="edit" data-id="${d.id}">✎</button>
+          <button class="del" title="Delete entry" data-act="del" data-id="${d.id}">🗑</button>
+        </div>
+      </div>`;
   }
   function tierColor(t) {
     if (t === 'ok') return 'var(--moss)';

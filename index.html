@@ -285,6 +285,36 @@
     box-shadow: 0 0 0 999px rgba(0,0,0,0.35);
   }
 
+  /* ---------- date check (continuous scan session) ---------- */
+  .datecheck-modal { max-width: 520px; display: flex; flex-direction: column; overflow: hidden; max-height: 92vh; }
+  .datecheck-modal > * { flex: none; }
+  .datecheck-modal > .dc-list { flex: 1 1 auto; min-height: 90px; }
+  .datecheck-modal .scan-viewport { aspect-ratio: 16 / 9; max-height: 26vh; margin-bottom: 8px; }
+  .datecheck-modal .sub { margin-bottom: 10px; }
+  .datecheck-modal .modal-actions { margin-top: 12px; }
+  .dc-manual { display: flex; gap: 8px; margin-bottom: 12px; }
+  .dc-manual input {
+    flex: 1; min-width: 0; font: inherit; font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px;
+  }
+  .dc-list { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+  .dc-list:empty::before {
+    content: 'Scanned products will appear here.'; font-size: 13px; color: var(--ink-dim);
+    text-align: center; padding: 12px 0;
+  }
+  .dc-row { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--paper); }
+  .dc-row.invalid { border-color: var(--rust); }
+  .dc-top { display: flex; gap: 8px; align-items: center; }
+  .dc-code { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11.5px; color: var(--ink-dim); margin: 4px 0 8px; }
+  .dc-remove { flex: none; width: 30px; height: 30px; background: transparent; border: 1px solid var(--line); color: var(--ink-dim); }
+  .dc-remove:hover { background: var(--rust-dim); color: var(--rust); }
+  .dc-fields { display: grid; grid-template-columns: 1.4fr 0.6fr 1fr; gap: 8px; }
+  .dc-fields label { display: block; font-size: 11px; font-weight: 600; color: var(--ink-dim); margin-bottom: 3px; }
+  .dc-row input:not([type=checkbox]), .dc-row select {
+    width: 100%; min-width: 0; font: inherit; background: var(--paper-raised); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px;
+  }
+
   /* ---------- auth gate ---------- */
   .auth-wrap {
     min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px;
@@ -394,6 +424,7 @@
       <button class="btn-ghost" id="logoutBtn">Log out</button>
       <span class="window-setting">Alert window <input type="number" id="alertWindow" min="1" max="60" value="14" /> days</span>
       <button class="btn-ghost" id="exportBtn">⬇ Export to Excel</button>
+      <button class="btn-ghost" id="openDateCheck">✓ Date check</button>
       <button class="btn-primary" id="openAdd">+ Log delivery</button>
     </div>
   </header>
@@ -617,6 +648,27 @@
     <div class="sub" id="scanStatus">Point the camera at the barcode.</div>
     <div class="modal-actions">
       <button type="button" class="btn-ghost" id="cancelScan">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="dateCheckBackdrop" style="display:none">
+  <div class="modal scan-modal datecheck-modal">
+    <h2>Date check</h2>
+    <div class="sub">Scan each product on the shelf and enter its expiry date. The camera stays on between scans — press Finish when you're done.</div>
+    <div class="scan-viewport">
+      <video id="dcVideo" autoplay muted playsinline></video>
+      <div class="scan-frame"></div>
+    </div>
+    <div class="sub" id="dcStatus">Point the camera at a barcode.</div>
+    <div class="dc-manual">
+      <input type="text" id="dcManual" inputmode="numeric" placeholder="Scanner gun, or type a barcode + Enter" />
+      <button type="button" class="btn-ghost" id="dcManualAdd">Add</button>
+    </div>
+    <div class="dc-list" id="dcList"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn-ghost" id="dcCancel">Cancel</button>
+      <button type="button" class="btn-primary" id="dcFinish">Finish</button>
     </div>
   </div>
 </div>
@@ -1018,7 +1070,12 @@
     return zxingScriptPromise;
   }
 
+  // Who gets each scanned code. The single-product scan stops the camera after
+  // one code; date check keeps it running and collects codes until Finish.
+  let scanHandler = null;
+
   function stopScan() {
+    scanHandler = null;
     if (scanRAF) cancelAnimationFrame(scanRAF);
     scanRAF = null;
     if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
@@ -1027,6 +1084,10 @@
   }
 
   function onBarcodeFound(code) {
+    if (scanHandler) scanHandler(code);
+  }
+
+  function singleScanHandler(code) {
     document.getElementById('fBarcode').value = code;
     applyBarcodeLookup(code);
     stopScan();
@@ -1035,6 +1096,7 @@
 
   async function startScanNative(video) {
     const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
+    if (!scanHandler) { stream.getTracks().forEach(t => t.stop()); return; } // closed while the camera was starting
     scanStream = stream;
     video.srcObject = stream;
     const detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'qr_code'] });
@@ -1042,8 +1104,9 @@
       if (!scanStream) return;
       try {
         const codes = await detector.detect(video);
-        if (codes.length) { onBarcodeFound(codes[0].rawValue); return; }
+        if (codes.length) onBarcodeFound(codes[0].rawValue);
       } catch (e) {}
+      if (!scanStream) return; // the handler may have stopped the camera
       scanRAF = requestAnimationFrame(tick);
     };
     scanRAF = requestAnimationFrame(tick);
@@ -1062,10 +1125,13 @@
     });
   }
 
-  async function startScan() {
-    const statusEl = document.getElementById('scanStatus');
-    const video = document.getElementById('scanVideo');
+  function startScan() {
     document.getElementById('scanBackdrop').style.display = 'flex';
+    return startCamera(document.getElementById('scanVideo'), document.getElementById('scanStatus'), singleScanHandler);
+  }
+
+  async function startCamera(video, statusEl, handler) {
+    scanHandler = handler;
     statusEl.textContent = 'Point the camera at the barcode.';
 
     try {
@@ -1083,6 +1149,133 @@
   document.getElementById('cancelScan').addEventListener('click', stopScan);
   document.getElementById('scanBackdrop').addEventListener('click', (e) => {
     if (e.target.id === 'scanBackdrop') stopScan();
+  });
+
+  // ---------- date check: scan product after product, press Finish to save them all ----------
+  const DC_CATEGORIES = ['Produce', 'Dairy', 'Bakery', 'Meat & poultry', 'Deli', 'Frozen', 'Grocery / packaged', 'Other'];
+  let dcItems = [];
+  let dcLastCode = null;
+  let dcLastSeen = 0;
+
+  function dcOpen() {
+    dcItems = [];
+    dcLastCode = null;
+    document.getElementById('dcList').innerHTML = '';
+    document.getElementById('dcManual').value = '';
+    dcUpdateButtons();
+    document.getElementById('dateCheckBackdrop').style.display = 'flex';
+    startCamera(document.getElementById('dcVideo'), document.getElementById('dcStatus'), dcOnCode);
+    // A touch device's on-screen keyboard would cover the camera; only auto-focus where there's a real keyboard/scanner gun.
+    if (!window.matchMedia('(pointer: coarse)').matches) document.getElementById('dcManual').focus();
+  }
+
+  function dcClose() {
+    stopScan();
+    dcItems = [];
+    document.getElementById('dateCheckBackdrop').style.display = 'none';
+  }
+
+  function dcUpdateButtons() {
+    document.getElementById('dcFinish').textContent = dcItems.length ? `Finish (${dcItems.length})` : 'Finish';
+  }
+
+  // The camera reports the same code every frame while it's in view; treat a code as a
+  // new scan only if it differs from the last one or the camera lost it for ~1.5s.
+  function dcOnCode(code) {
+    const now = Date.now();
+    const repeat = code === dcLastCode && now - dcLastSeen < 1500;
+    dcLastCode = code;
+    dcLastSeen = now;
+    if (!repeat) dcAdd(code);
+  }
+
+  function dcAdd(code) {
+    const item = { barcode: code, product: '', category: 'Other', qty: 1, expiry: '' };
+    dcItems.push(item);
+    item.el = dcRowEl(item);
+    document.getElementById('dcList').prepend(item.el);
+    dcUpdateButtons();
+    const statusEl = document.getElementById('dcStatus');
+    statusEl.textContent = `Scanned ${code} — scan the next one, or press Finish.`;
+    lookupCatalogEntry(code).then(known => {
+      if (!known || !dcItems.includes(item)) return;
+      if (!item.product) {
+        item.product = known.product;
+        item.el.querySelector('.dc-name').value = known.product;
+      }
+      if (known.category && DC_CATEGORIES.includes(known.category)) {
+        item.category = known.category;
+        item.el.querySelector('.dc-cat').value = known.category;
+      }
+      if (item === dcItems[dcItems.length - 1]) statusEl.textContent = `Scanned ${known.product} — scan the next one, or press Finish.`;
+    });
+  }
+
+  function dcRowEl(item) {
+    const el = document.createElement('div');
+    el.className = 'dc-row';
+    el.innerHTML = `
+      <div class="dc-top">
+        <input type="text" class="dc-name" placeholder="New product — type its name" aria-label="Product name" />
+        <button type="button" class="dc-remove" aria-label="Remove this product" title="Remove">✕</button>
+      </div>
+      <div class="dc-code">${escapeHtml(item.barcode)}</div>
+      <div class="dc-fields">
+        <div><label>Expiry date</label><input type="date" class="dc-exp" /></div>
+        <div><label>Qty</label><input type="number" class="dc-qty" min="1" value="1" /></div>
+        <div><label>Category</label><select class="dc-cat">${DC_CATEGORIES.map(c => `<option>${escapeHtml(c)}</option>`).join('')}</select></div>
+      </div>`;
+    el.querySelector('.dc-cat').value = item.category;
+    el.querySelector('.dc-name').addEventListener('input', (e) => { item.product = e.target.value; el.classList.remove('invalid'); });
+    el.querySelector('.dc-exp').addEventListener('input', (e) => { item.expiry = e.target.value; el.classList.remove('invalid'); });
+    el.querySelector('.dc-qty').addEventListener('input', (e) => { item.qty = Math.max(1, Number(e.target.value) || 1); });
+    el.querySelector('.dc-cat').addEventListener('change', (e) => { item.category = e.target.value; });
+    el.querySelector('.dc-remove').addEventListener('click', () => {
+      dcItems = dcItems.filter(i => i !== item);
+      el.remove();
+      dcUpdateButtons();
+    });
+    return el;
+  }
+
+  function dcFinish() {
+    if (!dcItems.length) { dcClose(); return; }
+    const incomplete = dcItems.filter(i => !i.product.trim() || !i.expiry);
+    dcItems.forEach(i => i.el.classList.toggle('invalid', incomplete.includes(i)));
+    if (incomplete.length) {
+      incomplete[0].el.scrollIntoView({ block: 'nearest' });
+      toast(`${incomplete.length} product${incomplete.length === 1 ? ' still needs' : 's still need'} a name or expiry date`);
+      return;
+    }
+    const today = todayStr();
+    dcItems.forEach(i => addDelivery({
+      status: 'active', createdAt: Date.now(), source: 'date-check',
+      barcode: i.barcode, product: i.product.trim(), category: i.category, qty: i.qty,
+      deliveredDate: today, expiryDate: i.expiry, dateType: 'best-before', notes: ''
+    }));
+    const n = dcItems.length;
+    dcClose();
+    toast(`Date check saved — ${n} product${n === 1 ? '' : 's'} added`);
+  }
+
+  function dcAddManual() {
+    const input = document.getElementById('dcManual');
+    const code = input.value.trim();
+    if (!code) return;
+    input.value = '';
+    dcAdd(code);
+    input.focus();
+  }
+
+  document.getElementById('openDateCheck').addEventListener('click', dcOpen);
+  document.getElementById('dcFinish').addEventListener('click', dcFinish);
+  document.getElementById('dcCancel').addEventListener('click', () => {
+    if (dcItems.length && !confirm(`Discard ${dcItems.length} scanned product${dcItems.length === 1 ? '' : 's'}?`)) return;
+    dcClose();
+  });
+  document.getElementById('dcManualAdd').addEventListener('click', dcAddManual);
+  document.getElementById('dcManual').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); dcAddManual(); }
   });
 
   document.getElementById('alertWindow').addEventListener('change', (e) => {

@@ -483,7 +483,7 @@
   <details class="ideas">
     <summary>Product catalog — bulk import</summary>
     <div class="catalog-import">
-      <p class="import-copy">Upload a spreadsheet with a barcode column and a product-name column (a POS sales-history export works fine) to bulk-fill the catalog, so scanning any of those barcodes auto-fills the product from now on. Existing entries with the same barcode get overwritten.</p>
+      <p class="import-copy">Upload a spreadsheet with a barcode column and a product-name column (a POS sales-history export works fine) to bulk-fill the catalog, so scanning any of those barcodes auto-fills the product from now on. Add a column headed "Department" and the category is filled in too. Existing entries with the same barcode get overwritten.</p>
       <input type="file" id="catalogFile" accept=".xlsx,.xls,.csv" hidden />
       <button type="button" class="btn-ghost" id="catalogImportBtn">⬆ Choose file to import</button>
       <div class="import-status" id="importStatus" hidden></div>
@@ -1189,20 +1189,45 @@
     document.getElementById('catalogFile').click();
   });
 
+  // POS department -> the app's category list. Anything unlisted becomes "Other".
+  const DEPT_TO_CATEGORY = {
+    'bread bakery': 'Bakery',
+    'dairy/provisions': 'Dairy',
+    'fresh meat/fish': 'Meat & poultry',
+    'frozen': 'Frozen',
+    'frozen foods': 'Frozen',
+    'fruit/veg/flowers': 'Produce',
+    'grocery': 'Grocery / packaged',
+    'confectionery': 'Grocery / packaged',
+    'soft drinks': 'Grocery / packaged'
+  };
+  function categoryForDepartment(dept) {
+    const key = String(dept || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (!key) return '';
+    return DEPT_TO_CATEGORY[key] || 'Other';
+  }
+
   function extractCatalogRows(rows) {
     // Generic on purpose: works for a clean two-column CSV as well as a padded
     // POS report — for each row, the first digit-only cell (6-14 digits) is the
-    // barcode, and the first other non-empty cell is the product name.
+    // barcode, and the first other non-empty cell is the product name. If a
+    // header cell starts with "Department", that column sets the category.
+    let deptCol = -1;
+    for (const row of rows) {
+      const i = row.findIndex(c => /^department/i.test(String(c == null ? '' : c).trim()));
+      if (i >= 0) { deptCol = i; break; }
+    }
     const out = [];
     for (const row of rows) {
       let barcode = null, desc = null;
-      for (const cell of row) {
+      row.forEach((cell, i) => {
+        if (i === deptCol) return;
         const s = String(cell == null ? '' : cell).trim();
-        if (!s) continue;
-        if (!barcode && /^\d{6,14}$/.test(s)) { barcode = s; continue; }
+        if (!s) return;
+        if (!barcode && /^\d{6,14}$/.test(s)) { barcode = s; return; }
         if (!desc && !/^\d{6,14}$/.test(s)) desc = s.replace(/\s+/g, ' ');
-      }
-      if (barcode && desc) out.push({ barcode, product: desc });
+      });
+      if (barcode && desc) out.push({ barcode, product: desc, category: deptCol >= 0 ? categoryForDepartment(row[deptCol]) : '' });
     }
     return out;
   }
@@ -1232,8 +1257,8 @@
       for (let i = 0; i < entries.length; i += 400) {
         const chunk = entries.slice(i, i + 400);
         const batch = fs.batch();
-        chunk.forEach(({ barcode, product }) => {
-          batch.set(storeDoc(currentUid).collection('catalog').doc(barcode), { product, category: '' });
+        chunk.forEach(({ barcode, product, category }) => {
+          batch.set(storeDoc(currentUid).collection('catalog').doc(barcode), { product, category });
         });
         await batch.commit();
         done += chunk.length;

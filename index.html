@@ -469,6 +469,7 @@
       <option>Deli</option>
       <option>Frozen</option>
       <option>Grocery / packaged</option>
+      <option>Minerals</option>
       <option>Other</option>
     </select>
     <div class="date-range">
@@ -603,6 +604,7 @@
             <option>Deli</option>
             <option>Frozen</option>
             <option>Grocery / packaged</option>
+            <option>Minerals</option>
             <option>Other</option>
           </select>
         </div>
@@ -1152,7 +1154,7 @@
   });
 
   // ---------- date check: scan product after product, press Finish to save them all ----------
-  const DC_CATEGORIES = ['Produce', 'Dairy', 'Bakery', 'Meat & poultry', 'Deli', 'Frozen', 'Grocery / packaged', 'Other'];
+  const DC_CATEGORIES = ['Produce', 'Dairy', 'Bakery', 'Meat & poultry', 'Deli', 'Frozen', 'Grocery / packaged', 'Minerals', 'Other'];
   let dcItems = [];
   let dcLastCode = null;
   let dcLastSeen = 0;
@@ -1392,7 +1394,7 @@
     'fruit/veg/flowers': 'Produce',
     'grocery': 'Grocery / packaged',
     'confectionery': 'Grocery / packaged',
-    'soft drinks': 'Grocery / packaged'
+    'soft drinks': 'Minerals'
   };
   function categoryForDepartment(dept) {
     const key = String(dept || '').replace(/\s+/g, ' ').trim().toLowerCase();

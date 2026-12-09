@@ -7,7 +7,8 @@ A delivery-to-clearance expiry tracker for stores. Log deliveries, track items a
 - Store accounts with sign in / sign up, backed by Firebase Authentication
 - Per-store data synced to the cloud via Firestore, so any device can log in and see the same stock
 - Log, edit, and filter deliveries (by category and delivered-date range)
-- Bulk catalog import and on-demand catalog lookups
+- Date check mode: scan product after product on the shelf, enter each expiry date, and press Finish to save them all
+- Bulk catalog import (a "Department" column fills the category) and on-demand catalog lookups
 - Password strength hint on signup and self-service password reset via a recovery email
 - Owner dashboard comparing wastage across stores
 - Export to Excel

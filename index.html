@@ -874,12 +874,22 @@
   // ---------- product catalog: barcode -> {product, category}, one doc per barcode ----------
   // (looked up on demand rather than synced whole, since a store's catalog can run into
   // the thousands of products — syncing all of it to every device on every load doesn't scale)
+  // The same product can be written several ways: spreadsheets drop leading zeros, and a
+  // UPC-A (12 digits) is the same code as an EAN-13 (13) with a leading 0. Try them all.
+  function barcodeVariants(code) {
+    code = String(code).trim();
+    if (!/^\d+$/.test(code)) return [code];
+    const stripped = code.replace(/^0+/, '') || '0';
+    const out = [code, stripped];
+    [8, 12, 13, 14].forEach(n => { if (stripped.length <= n) out.push(stripped.padStart(n, '0')); });
+    return [...new Set(out)];
+  }
   async function lookupCatalogEntry(barcode) {
     if (!barcode || !currentUid) return null;
-    try {
-      const snap = await storeDoc(currentUid).collection('catalog').doc(barcode).get();
-      return snap.exists ? snap.data() : null;
-    } catch (e) { return null; }
+    const col = storeDoc(currentUid).collection('catalog');
+    const snaps = await Promise.all(barcodeVariants(barcode).map(v => col.doc(v).get().catch(() => null)));
+    const hit = snaps.find(s => s && s.exists);
+    return hit ? hit.data() : null;
   }
   function saveCatalogEntry(barcode, product, category) {
     if (!barcode || !currentUid) return;

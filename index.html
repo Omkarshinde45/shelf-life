@@ -1205,8 +1205,18 @@
     document.getElementById('scanBackdrop').style.display = 'none';
   }
 
+  // A half-read barcode can decode to a short, wrong number for a single frame. Only
+  // accept a code once the camera has read the same value twice within ~1s.
+  let scanCandidate = { code: null, count: 0, at: 0 };
   function onBarcodeFound(code) {
-    if (scanHandler) scanHandler(code);
+    if (!scanHandler) return;
+    const now = Date.now();
+    if (scanCandidate.code === code && now - scanCandidate.at < 1000) scanCandidate.count++;
+    else scanCandidate = { code, count: 1, at: now };
+    scanCandidate.at = now;
+    if (scanCandidate.count < 2) return;
+    scanCandidate = { code: null, count: 0, at: 0 };
+    scanHandler(code);
   }
 
   function singleScanHandler(code) {
@@ -1224,7 +1234,9 @@
     height: { ideal: 1080 },
     advanced: [{ focusMode: 'continuous' }],
   };
-  const NATIVE_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'code_93', 'itf', 'codabar', 'qr_code', 'data_matrix', 'pdf417', 'aztec'];
+  // Retail product codes only. Formats with no check digit (ITF, Code 39, Codabar...) are left
+  // out on purpose: a partly-read barcode can pass for one of those.
+  const NATIVE_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'];
 
   async function startScanNative(video) {
     const stream = await navigator.mediaDevices.getUserMedia({ video: SCAN_VIDEO_CONSTRAINTS });
@@ -1255,10 +1267,7 @@
     statusEl.textContent = 'Point the camera at the barcode.';
     const F = ZXing.BarcodeFormat;
     const hints = new Map();
-    hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
-      F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.CODE_93, F.ITF, F.CODABAR,
-      F.RSS_14, F.QR_CODE, F.DATA_MATRIX, F.PDF_417, F.AZTEC,
-    ]);
+    hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128]);
     hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
     zxingReader = new ZXing.BrowserMultiFormatReader(hints, 150);
     await zxingReader.decodeFromConstraints({ video: SCAN_VIDEO_CONSTRAINTS }, video, (result) => {
@@ -1273,6 +1282,7 @@
 
   async function startCamera(video, statusEl, handler) {
     scanHandler = handler;
+    scanCandidate = { code: null, count: 0, at: 0 };
     statusEl.textContent = 'Point the camera at the barcode.';
 
     try {

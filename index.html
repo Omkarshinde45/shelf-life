@@ -1206,12 +1206,27 @@
     document.getElementById('fProduct').focus();
   }
 
+  // Small barcodes need pixels: ask for a 1080p stream with continuous autofocus
+  // (the default is ~640x480, too coarse for tiny bars).
+  const SCAN_VIDEO_CONSTRAINTS = {
+    facingMode: { ideal: 'environment' },
+    width: { ideal: 1920 },
+    height: { ideal: 1080 },
+    advanced: [{ focusMode: 'continuous' }],
+  };
+  const NATIVE_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'code_93', 'itf', 'codabar', 'qr_code', 'data_matrix', 'pdf417', 'aztec'];
+
   async function startScanNative(video) {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
+    const stream = await navigator.mediaDevices.getUserMedia({ video: SCAN_VIDEO_CONSTRAINTS });
     if (!scanHandler) { stream.getTracks().forEach(t => t.stop()); return; } // closed while the camera was starting
     scanStream = stream;
     video.srcObject = stream;
-    const detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'qr_code'] });
+    let formats = NATIVE_FORMATS;
+    try {
+      const supported = await BarcodeDetector.getSupportedFormats();
+      formats = NATIVE_FORMATS.filter(f => supported.includes(f));
+    } catch (e) {}
+    const detector = new BarcodeDetector({ formats });
     const tick = async () => {
       if (!scanStream) return;
       try {
@@ -1228,11 +1243,15 @@
     statusEl.textContent = 'Loading scanner…';
     await loadZxing();
     statusEl.textContent = 'Point the camera at the barcode.';
-    zxingReader = new ZXing.BrowserMultiFormatReader();
-    const devices = await zxingReader.listVideoInputDevices();
-    if (!devices.length) throw new Error('no camera found');
-    const back = devices.find(d => /back|rear|environment/i.test(d.label)) || devices[devices.length - 1];
-    await zxingReader.decodeFromVideoDevice(back.deviceId, video, (result) => {
+    const F = ZXing.BarcodeFormat;
+    const hints = new Map();
+    hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+      F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.CODE_93, F.ITF, F.CODABAR,
+      F.RSS_14, F.QR_CODE, F.DATA_MATRIX, F.PDF_417, F.AZTEC,
+    ]);
+    hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+    zxingReader = new ZXing.BrowserMultiFormatReader(hints, 150);
+    await zxingReader.decodeFromConstraints({ video: SCAN_VIDEO_CONSTRAINTS }, video, (result) => {
       if (result) onBarcodeFound(result.getText());
     });
   }

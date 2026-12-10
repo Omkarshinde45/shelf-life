@@ -364,11 +364,17 @@
   .dc-code { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11.5px; color: var(--ink-dim); margin: 4px 0 8px; }
   .dc-remove { flex: none; width: 30px; height: 30px; background: transparent; border: 1px solid var(--line); color: var(--ink-dim); }
   .dc-remove:hover { background: var(--rust-dim); color: var(--rust); }
-  .dc-fields { display: grid; grid-template-columns: 1.4fr 0.6fr 1fr; gap: 8px; }
+  .dc-fields { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.6fr) minmax(0, 1fr); gap: 8px; }
+  .dc-fields > div { min-width: 0; }
   .dc-fields label { display: block; font-size: 11px; font-weight: 600; color: var(--ink-dim); margin-bottom: 3px; }
   .dc-row input:not([type=checkbox]), .dc-row select {
-    width: 100%; min-width: 0; font: inherit; background: var(--paper-raised); color: var(--ink);
+    width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; font: inherit; background: var(--paper-raised); color: var(--ink);
     border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px;
+  }
+  .dc-row input[type=date] { -webkit-appearance: none; appearance: none; min-height: 36px; }
+  @media (max-width: 520px) {
+    .dc-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .dc-fields > div:first-child { grid-column: 1 / -1; }
   }
 
   /* ---------- auth gate ---------- */

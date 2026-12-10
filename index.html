@@ -882,6 +882,17 @@
     const stripped = code.replace(/^0+/, '') || '0';
     const out = [code, stripped];
     [8, 12, 13, 14].forEach(n => { if (stripped.length <= n) out.push(stripped.padStart(n, '0')); });
+    // A UPC-E (8 digits, starts 0/1) is a squeezed UPC-A; the catalog holds the full form.
+    if (code.length === 8 && (code[0] === '0' || code[0] === '1')) {
+      const d = code.slice(1, 7), last = d[5];
+      let body;
+      if ('012'.includes(last)) body = d[0] + d[1] + last + '00' + '00' + d[2] + d[3] + d[4];
+      else if (last === '3') body = d[0] + d[1] + d[2] + '00' + '000' + d[3] + d[4];
+      else if (last === '4') body = d[0] + d[1] + d[2] + d[3] + '0' + '0000' + d[4];
+      else body = d.slice(0, 5) + '0000' + last;
+      const upcA = code[0] + body + code[7];
+      out.push(upcA, upcA.padStart(13, '0'));
+    }
     return [...new Set(out)];
   }
   async function lookupCatalogEntry(barcode) {
@@ -1136,7 +1147,7 @@
       hint.textContent = `Known product: ${known.product} — details filled in`;
     } else {
       hint.className = 'field-note miss';
-      hint.textContent = 'New barcode — fill in the product details below.';
+      hint.textContent = `Not in the catalog (${code}) — fill in the product details below.`;
     }
   }
   let barcodeLookupTimer = null;
@@ -1584,6 +1595,7 @@
     statusEl.hidden = false;
     statusEl.className = 'import-status';
     statusEl.textContent = 'Reading file…';
+    let wakeLock = null;
     try {
       await loadXlsx();
       const buf = await file.arrayBuffer();
@@ -1596,24 +1608,65 @@
         statusEl.textContent = 'Couldn\'t find any barcode + product name pairs in that file.';
         return;
       }
-      statusEl.textContent = `Found ${entries.length} products. Importing…`;
-      let done = 0;
-      for (let i = 0; i < entries.length; i += 400) {
+      // A big import takes a while, and a failure part-way used to leave the catalog half
+      // filled with only a generic error. Remember how far we got (per file) so running the
+      // same import again resumes there instead of rewriting everything.
+      const progressKey = `slCatalogImport:${currentUid}:${file.name}:${file.size}:${entries.length}`;
+      let done = Math.min(Number(localStorage.getItem(progressKey)) || 0, entries.length);
+      statusEl.textContent = done
+        ? `Found ${entries.length} products. Resuming from ${done}…`
+        : `Found ${entries.length} products. Importing…`;
+      try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { /* not supported — fine */ }
+      for (let i = done; i < entries.length; i += 400) {
         const chunk = entries.slice(i, i + 400);
-        const batch = fs.batch();
-        chunk.forEach(({ barcode, product, category }) => {
-          batch.set(storeDoc(currentUid).collection('catalog').doc(barcode), { product, category });
-        });
-        await batch.commit();
+        let lastErr = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            const batch = fs.batch();
+            chunk.forEach(({ barcode, product, category }) => {
+              batch.set(storeDoc(currentUid).collection('catalog').doc(barcode), { product, category });
+            });
+            await batch.commit();
+            lastErr = null;
+            break;
+          } catch (e) {
+            lastErr = e;
+            if (e && e.code === 'resource-exhausted') break; // daily limit — retrying won't help
+            await new Promise(r => setTimeout(r, 1500 * (attempt + 1)));
+          }
+        }
+        if (lastErr) {
+          const quota = lastErr.code === 'resource-exhausted';
+          statusEl.className = 'import-status err';
+          statusEl.textContent = (quota
+            ? 'Firebase\'s free daily write limit was reached.'
+            : `Import stopped (${lastErr.code || 'connection problem'}).`)
+            + ` ${done} of ${entries.length} products are saved so far — choose the same file again${quota ? ' tomorrow' : ''} and it will carry on from there.`;
+          return;
+        }
         done += chunk.length;
-        statusEl.textContent = `Importing… ${done}/${entries.length}`;
+        localStorage.setItem(progressKey, String(done));
+        statusEl.textContent = `Importing… ${done}/${entries.length} (keep this screen open)`;
       }
-      statusEl.className = 'import-status ok';
-      statusEl.textContent = `Imported ${entries.length} products into the catalog.`;
+      localStorage.removeItem(progressKey);
+      // Read a few entries back from the server to confirm they really landed.
+      const probes = [entries[entries.length - 1], entries[0]];
+      for (let k = 0; k < 6; k++) probes.push(entries[Math.floor(Math.random() * entries.length)]);
+      const checks = await Promise.all(probes.map(p =>
+        storeDoc(currentUid).collection('catalog').doc(p.barcode).get({ source: 'server' }).then(s => s.exists).catch(() => false)));
+      const missing = checks.filter(ok => !ok).length;
+      if (missing) {
+        statusEl.className = 'import-status err';
+        statusEl.textContent = `Imported ${entries.length} products, but ${missing} of ${checks.length} spot-checks couldn't be read back. Try importing the same file again.`;
+      } else {
+        statusEl.className = 'import-status ok';
+        statusEl.textContent = `Imported ${entries.length} products into the catalog (spot-check passed).`;
+      }
     } catch (e) {
       statusEl.className = 'import-status err';
-      statusEl.textContent = 'Import failed — check your connection and try again.';
+      statusEl.textContent = `Import failed${e && e.code ? ' (' + e.code + ')' : ''} — check your connection and try again.`;
     } finally {
+      if (wakeLock) { try { wakeLock.release(); } catch (e) {} }
       btn.disabled = false;
       btn.textContent = original;
     }

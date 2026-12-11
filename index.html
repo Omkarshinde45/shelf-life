@@ -616,6 +616,7 @@
       <input type="file" id="catalogFile" accept=".xlsx,.xls,.csv" hidden />
       <button type="button" class="btn-ghost" id="catalogImportBtn">⬆ Choose file to import</button>
       <div class="import-status" id="importStatus" hidden></div>
+      <p class="import-copy" style="margin:10px 0 0;font-size:12px">App version: <span id="buildLabel"></span></p>
     </div>
   </details>
 </div>
@@ -780,6 +781,21 @@
   let alertWindowDays = 14;
   let statusFilter = 'active';
   let searchTerm = '';
+  // Home-screen apps and browsers can keep running an old copy of this page for days. Compare
+  // against the live file on every start and reload once if it has moved on.
+  const BUILD = '2026-12-11.4';
+  document.getElementById('buildLabel').textContent = BUILD;
+  (async function checkForNewBuild() {
+    try {
+      const res = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
+      const m = (await res.text()).match(/const BUILD = '([^']+)'/);
+      if (m && m[1] !== BUILD && !sessionStorage.getItem('slReloaded')) {
+        sessionStorage.setItem('slReloaded', '1');
+        location.replace(location.pathname + '?v=' + encodeURIComponent(m[1]));
+      }
+    } catch (e) { /* offline — keep running this copy */ }
+  })();
+
   // The store's departments, exactly as in the POS catalog export.
   const DEPARTMENTS = ['GROCERY', 'CONFECTIONERY', 'SOFT DRINKS', 'DAIRY/PROVISIONS', 'BREAD BAKERY', 'FRUIT/VEG/FLOWERS',
     'FRESH MEAT/FISH', 'FROZEN FOODS', 'FROZEN', 'OFF LICENCE', 'HEALTH & BEAUTY', 'NON FOOD', 'SEASONAL'];

@@ -366,9 +366,6 @@
   .dc-remove:hover { background: var(--rust-dim); color: var(--rust); }
   .dc-fields { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.6fr) minmax(0, 1fr); gap: 8px; }
   .dc-fields > div { min-width: 0; }
-  .dc-dept-row { margin-top: 8px; }
-  .dc-dept-row label { display: block; font-size: 11px; font-weight: 600; color: var(--ink-dim); margin-bottom: 3px; }
-  .dc-row .dc-dept { width: 100%; min-width: 0; box-sizing: border-box; }
   .dc-fields label { display: block; font-size: 11px; font-weight: 600; color: var(--ink-dim); margin-bottom: 3px; }
   .dc-row input:not([type=checkbox]), .dc-row select {
     width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; font: inherit; background: var(--paper-raised); color: var(--ink);
@@ -578,16 +575,7 @@
     </div>
     <input type="search" id="search" placeholder="Search product…" />
     <select id="categoryFilter">
-      <option value="">All categories</option>
-      <option>Produce</option>
-      <option>Dairy</option>
-      <option>Bakery</option>
-      <option>Meat &amp; poultry</option>
-      <option>Deli</option>
-      <option>Frozen</option>
-      <option>Grocery / packaged</option>
-      <option>Minerals</option>
-      <option>Other</option>
+      <option value="">All departments</option>
     </select>
     <div class="date-range">
       <span class="date-range-label">Delivered</span>
@@ -624,7 +612,7 @@
   <details class="ideas">
     <summary>Product catalog — bulk import</summary>
     <div class="catalog-import">
-      <p class="import-copy">Upload a spreadsheet with a barcode column and a product-name column (a POS sales-history export works fine) to bulk-fill the catalog, so scanning any of those barcodes auto-fills the product from now on. Add a column headed "Department" and the department and category are filled in too. Existing entries with the same barcode get overwritten.</p>
+      <p class="import-copy">Upload a spreadsheet with a barcode column and a product-name column (a POS sales-history export works fine) to bulk-fill the catalog, so scanning any of those barcodes auto-fills the product from now on. Add a column headed "Department" and the department is filled in too. Existing entries with the same barcode get overwritten.</p>
       <input type="file" id="catalogFile" accept=".xlsx,.xls,.csv" hidden />
       <button type="button" class="btn-ghost" id="catalogImportBtn">⬆ Choose file to import</button>
       <div class="import-status" id="importStatus" hidden></div>
@@ -705,23 +693,10 @@
         <label for="fProduct">Product name</label>
         <input type="text" id="fProduct" required placeholder="e.g. Whole milk 1L" />
       </div>
-      <div class="field">
-        <label for="fDepartment">Department <span class="hint">fills in when you scan a catalog product</span></label>
-        <input type="text" id="fDepartment" placeholder="e.g. DAIRY/PROVISIONS" />
-      </div>
       <div class="row2">
         <div class="field">
-          <label for="fCategory">Category</label>
+          <label for="fCategory">Department <span class="hint">fills in on scan</span></label>
           <select id="fCategory">
-            <option>Produce</option>
-            <option>Dairy</option>
-            <option>Bakery</option>
-            <option>Meat &amp; poultry</option>
-            <option>Deli</option>
-            <option>Frozen</option>
-            <option>Grocery / packaged</option>
-            <option>Minerals</option>
-            <option>Other</option>
           </select>
         </div>
         <div class="field">
@@ -805,6 +780,21 @@
   let alertWindowDays = 14;
   let statusFilter = 'active';
   let searchTerm = '';
+  // The store's departments, exactly as in the POS catalog export.
+  const DEPARTMENTS = ['GROCERY', 'CONFECTIONERY', 'SOFT DRINKS', 'DAIRY/PROVISIONS', 'BREAD BAKERY', 'FRUIT/VEG/FLOWERS',
+    'FRESH MEAT/FISH', 'FROZEN FOODS', 'FROZEN', 'OFF LICENCE', 'HEALTH & BEAUTY', 'NON FOOD', 'SEASONAL'];
+  // A delivery's department (older ones saved a category like "Dairy" instead — shown as it was).
+  function deptOf(d) { return DEPARTMENTS.includes(d.category) ? d.category : (d.department || d.category || ''); }
+  function fillDeptSelect(sel, placeholder) {
+    sel.innerHTML = (placeholder ? `<option value="">${placeholder}</option>` : '') +
+      DEPARTMENTS.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+  }
+  // Set a <select>, adding the value as an option if it isn't listed (e.g. an older category).
+  function setSelectValue(sel, value) {
+    value = value || '';
+    if (value && ![...sel.options].some(o => o.value === value)) sel.add(new Option(value, value));
+    sel.value = value;
+  }
   let categoryFilter = '';
   let dateFrom = '';
   let dateTo = '';
@@ -909,9 +899,9 @@
     const hit = snaps.find(s => s && s.exists);
     return hit ? hit.data() : null;
   }
-  function saveCatalogEntry(barcode, product, category, department) {
+  function saveCatalogEntry(barcode, product, category) {
     if (!barcode || !currentUid) return;
-    storeDoc(currentUid).collection('catalog').doc(barcode).set(department ? { product, category, department } : { product, category }, { merge: true }).catch(() => {});
+    storeDoc(currentUid).collection('catalog').doc(barcode).set(DEPARTMENTS.includes(category) ? { product, category, department: category } : { product }, { merge: true }).catch(() => {});
   }
 
   function tierFor(d, win) {
@@ -953,7 +943,11 @@
   function render() {
     let list = deliveries.slice();
     if (searchTerm) list = list.filter(d => d.product.toLowerCase().includes(searchTerm.toLowerCase()));
-    if (categoryFilter) list = list.filter(d => d.category === categoryFilter);
+    {
+      const sel = document.getElementById('categoryFilter');
+      deliveries.forEach(d => { const v = deptOf(d); if (v && ![...sel.options].some(o => o.value === v)) sel.add(new Option(v, v)); });
+    }
+    if (categoryFilter) list = list.filter(d => deptOf(d) === categoryFilter);
     if (dateFrom) list = list.filter(d => d.deliveredDate >= dateFrom);
     if (dateTo) list = list.filter(d => d.deliveredDate <= dateTo);
 
@@ -986,8 +980,8 @@
     const allActive = deliveries.filter(d => d.status === 'active');
     allActive.forEach(d => d._days = daysLeft(d));
     document.getElementById('statActive').textContent = allActive.length;
-    const catCount = new Set(allActive.map(d => d.category)).size;
-    document.getElementById('statActiveSub').textContent = `across ${catCount} categor${catCount === 1 ? 'y' : 'ies'}`;
+    const catCount = new Set(allActive.map(d => deptOf(d)).filter(Boolean)).size;
+    document.getElementById('statActiveSub').textContent = `across ${catCount} department${catCount === 1 ? '' : 's'}`;
     document.getElementById('statNeeds').textContent = allActive.filter(d => d._days <= alertWindowDays).length;
     document.getElementById('statCrit').textContent = allActive.filter(d => d._days <= 3).length;
 
@@ -1015,7 +1009,7 @@
     const days = resolved ? null : d._days;
     const tier = resolved ? d.status : tierFor(days);
     const dateTag = d.dateType === 'use-by' ? 'use by' : 'best before';
-    const meta = [d.department, d.category, d.barcode, d.notes].filter(Boolean).map(escapeHtml).join(' · ');
+    const meta = [deptOf(d), d.barcode, d.notes].filter(Boolean).map(escapeHtml).join(' · ');
     return `
       <div class="item ${resolved ? 'resolved' : 't-' + tier}">
         <div class="item-main">
@@ -1072,7 +1066,7 @@
     if (!currentUid) return false;
     storeDoc(currentUid).collection('deliveries').add(data)
       .catch(() => toast('Could not save — will retry when back online'));
-    saveCatalogEntry(data.barcode, data.product, data.category, data.department);
+    saveCatalogEntry(data.barcode, data.product, data.category);
     return true;
   }
 
@@ -1080,7 +1074,7 @@
     if (!currentUid) return false;
     storeDoc(currentUid).collection('deliveries').doc(id).update(data)
       .catch(() => toast('Could not save — will retry when back online'));
-    saveCatalogEntry(data.barcode, data.product, data.category, data.department);
+    saveCatalogEntry(data.barcode, data.product, data.category);
     return true;
   }
 
@@ -1126,8 +1120,7 @@
     document.getElementById('addSubmit').textContent = 'Save changes';
     document.getElementById('fBarcode').value = item.barcode || '';
     document.getElementById('fProduct').value = item.product || '';
-    document.getElementById('fCategory').value = item.category || 'Produce';
-    document.getElementById('fDepartment').value = item.department || '';
+    setSelectValue(document.getElementById('fCategory'), deptOf(item));
     document.getElementById('fQty').value = item.qty || 1;
     document.getElementById('fDelivered').value = item.deliveredDate || todayStr();
     document.getElementById('fExpiry').value = item.expiryDate || '';
@@ -1150,8 +1143,8 @@
     if (mySeq !== barcodeLookupSeq) return; // a newer lookup superseded this one
     if (known) {
       if (!document.getElementById('fProduct').value.trim()) document.getElementById('fProduct').value = known.product;
-      if (known.category) document.getElementById('fCategory').value = known.category;
-      if (known.department) document.getElementById('fDepartment').value = known.department;
+      const kd = known.department || known.category;
+      if (kd && DEPARTMENTS.includes(kd)) setSelectValue(document.getElementById('fCategory'), kd);
       hint.className = 'field-note';
       hint.textContent = `Known product: ${known.product} — details filled in`;
     } else {
@@ -1173,7 +1166,6 @@
       barcode: document.getElementById('fBarcode').value.trim(),
       product: document.getElementById('fProduct').value.trim(),
       category: document.getElementById('fCategory').value,
-      department: document.getElementById('fDepartment').value.trim(),
       qty: Number(document.getElementById('fQty').value) || 1,
       deliveredDate: document.getElementById('fDelivered').value,
       expiryDate: document.getElementById('fExpiry').value,
@@ -1324,7 +1316,7 @@
   });
 
   // ---------- date check: scan product after product, press Finish to save them all ----------
-  const DC_CATEGORIES = ['Produce', 'Dairy', 'Bakery', 'Meat & poultry', 'Deli', 'Frozen', 'Grocery / packaged', 'Minerals', 'Other'];
+  const DC_CATEGORIES = DEPARTMENTS;
   let dcItems = [];
   let dcLastCode = null;
   let dcLastSeen = 0;
@@ -1362,7 +1354,7 @@
   }
 
   function dcAdd(code) {
-    const item = { barcode: code, product: '', category: 'Other', department: '', qty: 1, expiry: '' };
+    const item = { barcode: code, product: '', category: '', qty: 1, expiry: '' };
     dcItems.push(item);
     item.el = dcRowEl(item);
     document.getElementById('dcList').prepend(item.el);
@@ -1375,13 +1367,10 @@
         item.product = known.product;
         item.el.querySelector('.dc-name').value = known.product;
       }
-      if (known.department) {
-        item.department = known.department;
-        item.el.querySelector('.dc-dept').value = known.department;
-      }
-      if (known.category && DC_CATEGORIES.includes(known.category)) {
-        item.category = known.category;
-        item.el.querySelector('.dc-cat').value = known.category;
+      const kd = known.department || known.category;
+      if (kd && DEPARTMENTS.includes(kd)) {
+        item.category = kd;
+        item.el.querySelector('.dc-cat').value = kd;
       }
       if (item === dcItems[dcItems.length - 1]) statusEl.textContent = `Scanned ${known.product} — scan the next one, or press Finish.`;
     });
@@ -1399,12 +1388,9 @@
       <div class="dc-fields">
         <div><label>Expiry date</label><input type="date" class="dc-exp" /></div>
         <div><label>Qty</label><input type="number" class="dc-qty" min="1" value="1" /></div>
-        <div><label>Category</label><select class="dc-cat">${DC_CATEGORIES.map(c => `<option>${escapeHtml(c)}</option>`).join('')}</select></div>
-      </div>
-      <div class="dc-dept-row"><label>Department</label><input type="text" class="dc-dept" placeholder="fills in from the catalog" /></div>`;
+        <div><label>Department</label><select class="dc-cat"><option value="">— choose —</option>${DC_CATEGORIES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}</select></div>
+      </div>`;
     el.querySelector('.dc-cat').value = item.category;
-    el.querySelector('.dc-dept').value = item.department || '';
-    el.querySelector('.dc-dept').addEventListener('input', (e) => { item.department = e.target.value; });
     el.querySelector('.dc-name').addEventListener('input', (e) => { item.product = e.target.value; el.classList.remove('invalid'); });
     el.querySelector('.dc-exp').addEventListener('input', (e) => { item.expiry = e.target.value; el.classList.remove('invalid'); });
     el.querySelector('.dc-qty').addEventListener('input', (e) => { item.qty = Math.max(1, Number(e.target.value) || 1); });
@@ -1429,7 +1415,7 @@
     const today = todayStr();
     dcItems.forEach(i => addDelivery({
       status: 'active', createdAt: Date.now(), source: 'date-check',
-      barcode: i.barcode, product: i.product.trim(), category: i.category, department: (i.department || '').trim(), qty: i.qty,
+      barcode: i.barcode, product: i.product.trim(), category: i.category, qty: i.qty,
       deliveredDate: today, expiryDate: i.expiry, dateType: 'best-before', notes: ''
     }));
     const n = dcItems.length;
@@ -1464,6 +1450,8 @@
   });
 
   document.getElementById('search').addEventListener('input', (e) => { searchTerm = e.target.value; render(); });
+  fillDeptSelect(document.getElementById('categoryFilter'), 'All departments');
+  fillDeptSelect(document.getElementById('fCategory'), '— choose —');
   document.getElementById('categoryFilter').addEventListener('change', (e) => { categoryFilter = e.target.value; render(); });
   function updateClearDatesVisibility() {
     document.getElementById('clearDates').hidden = !dateFrom && !dateTo;
@@ -1516,8 +1504,7 @@
       return {
         Product: d.product,
         Barcode: d.barcode || '',
-        Department: d.department || '',
-        Category: d.category || '',
+        Department: deptOf(d),
         Quantity: d.qty,
         'Delivered date': d.deliveredDate,
         'Expiry date': d.expiryDate,
@@ -1562,29 +1549,11 @@
     document.getElementById('catalogFile').click();
   });
 
-  // POS department -> the app's category list. Anything unlisted becomes "Other".
-  const DEPT_TO_CATEGORY = {
-    'bread bakery': 'Bakery',
-    'dairy/provisions': 'Dairy',
-    'fresh meat/fish': 'Meat & poultry',
-    'frozen': 'Frozen',
-    'frozen foods': 'Frozen',
-    'fruit/veg/flowers': 'Produce',
-    'grocery': 'Grocery / packaged',
-    'confectionery': 'Grocery / packaged',
-    'soft drinks': 'Minerals'
-  };
-  function categoryForDepartment(dept) {
-    const key = String(dept || '').replace(/\s+/g, ' ').trim().toLowerCase();
-    if (!key) return '';
-    return DEPT_TO_CATEGORY[key] || 'Other';
-  }
-
   function extractCatalogRows(rows) {
     // Generic on purpose: works for a clean two-column CSV as well as a padded
     // POS report — for each row, the first digit-only cell (6-14 digits) is the
     // barcode, and the first other non-empty cell is the product name. If a
-    // header cell starts with "Department", that column sets the category.
+    // header cell starts with "Department", that column sets the department.
     let deptCol = -1;
     for (const row of rows) {
       const i = row.findIndex(c => /^department/i.test(String(c == null ? '' : c).trim()));
@@ -1600,7 +1569,7 @@
         if (!barcode && /^\d{6,14}$/.test(s)) { barcode = s; return; }
         if (!desc && !/^\d{6,14}$/.test(s)) desc = s.replace(/\s+/g, ' ');
       });
-      if (barcode && desc) out.push({ barcode, product: desc, category: deptCol >= 0 ? categoryForDepartment(row[deptCol]) : '', department: deptCol >= 0 ? String(row[deptCol] == null ? '' : row[deptCol]).replace(/\s+/g, ' ').trim() : '' });
+      if (barcode && desc) out.push({ barcode, product: desc, department: deptCol >= 0 ? String(row[deptCol] == null ? '' : row[deptCol]).replace(/\s+/g, ' ').trim().toUpperCase() : '' });
     }
     return out;
   }
@@ -1641,8 +1610,8 @@
         for (let attempt = 0; attempt < 3; attempt++) {
           try {
             const batch = fs.batch();
-            chunk.forEach(({ barcode, product, category, department }) => {
-              batch.set(storeDoc(currentUid).collection('catalog').doc(barcode), { product, category, department: department || '' });
+            chunk.forEach(({ barcode, product, department }) => {
+              batch.set(storeDoc(currentUid).collection('catalog').doc(barcode), { product, category: department || '', department: department || '' });
             });
             await batch.commit();
             lastErr = null;
@@ -1922,7 +1891,7 @@
         <tr>
           <td class="product-cell">
             <div class="name">${escapeHtml(d.product)}</div>
-            <div class="meta">${escapeHtml(d.department || d.category || '')}${d.barcode ? ' · ' + escapeHtml(d.barcode) : ''}</div>
+            <div class="meta">${escapeHtml(deptOf(d))}${d.barcode ? ' · ' + escapeHtml(d.barcode) : ''}</div>
           </td>
           <td class="tabular">${d.qty}</td>
           <td class="mono">${d.deliveredDate}<span class="datetag">${dateTag}</span></td>

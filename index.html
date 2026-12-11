@@ -896,8 +896,10 @@
     if (!barcode || !currentUid) return null;
     const col = storeDoc(currentUid).collection('catalog');
     const snaps = await Promise.all(barcodeVariants(barcode).map(v => col.doc(v).get().catch(() => null)));
-    const hit = snaps.find(s => s && s.exists);
-    return hit ? hit.data() : null;
+    // The same product can have several docs (an old import under one spelling of the barcode,
+    // a delivery saved under the scanned form...). Prefer the one that knows its department.
+    const hits = snaps.filter(s => s && s.exists).map(s => s.data());
+    return hits.find(h => DEPARTMENTS.includes(h.department || h.category)) || hits[0] || null;
   }
   function saveCatalogEntry(barcode, product, category) {
     if (!barcode || !currentUid) return;
@@ -1598,7 +1600,7 @@
       // A big import takes a while, and a failure part-way used to leave the catalog half
       // filled with only a generic error. Remember how far we got (per file) so running the
       // same import again resumes there instead of rewriting everything.
-      const progressKey = `slCatalogImport:${currentUid}:${file.name}:${file.size}:${entries.length}`;
+      const progressKey = `slCatalogImport2:${currentUid}:${file.name}:${file.size}:${entries.length}`;
       let done = Math.min(Number(localStorage.getItem(progressKey)) || 0, entries.length);
       statusEl.textContent = done
         ? `Found ${entries.length} products. Resuming from ${done}…`

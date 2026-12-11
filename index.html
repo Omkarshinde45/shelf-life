@@ -783,7 +783,7 @@
   let searchTerm = '';
   // Home-screen apps and browsers can keep running an old copy of this page for days. Compare
   // against the live file on every start and reload once if it has moved on.
-  const BUILD = '2026-12-11.4';
+  const BUILD = '2026-12-11.5';
   document.getElementById('buildLabel').textContent = BUILD;
   (async function checkForNewBuild() {
     try {
@@ -1631,20 +1631,22 @@
             chunk.forEach(({ barcode, product, department }) => {
               batch.set(storeDoc(currentUid).collection('catalog').doc(barcode), { product, category: department || '', department: department || '' });
             });
-            await batch.commit();
+            // When Firebase's daily write limit is used up it doesn't fail — it just keeps retrying,
+            // so the import looked frozen. Give each batch 40s, then say what's probably going on.
+            await Promise.race([batch.commit(), new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout' }), 40000))]);
             lastErr = null;
             break;
           } catch (e) {
             lastErr = e;
-            if (e && e.code === 'resource-exhausted') break; // daily limit — retrying won't help
+            if (e && (e.code === 'resource-exhausted' || e.code === 'timeout')) break; // retrying won't help
             await new Promise(r => setTimeout(r, 1500 * (attempt + 1)));
           }
         }
         if (lastErr) {
-          const quota = lastErr.code === 'resource-exhausted';
+          const quota = lastErr.code === 'resource-exhausted' || lastErr.code === 'timeout';
           statusEl.className = 'import-status err';
           statusEl.textContent = (quota
-            ? 'Firebase\'s free daily write limit was reached.'
+            ? 'Firebase isn\'t accepting writes right now — most likely the free daily limit of 20,000 writes is used up (it resets at midnight US Pacific, about 8am in Ireland/UK).'
             : `Import stopped (${lastErr.code || 'connection problem'}).`)
             + ` ${done} of ${entries.length} products are saved so far — choose the same file again${quota ? ' tomorrow' : ''} and it will carry on from there.`;
           return;
